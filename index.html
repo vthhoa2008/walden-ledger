@@ -255,12 +255,12 @@ const SOLID_TILES = new Set(['T','~','#','W','F']);
 /* Things in the world. kind: 'house' (ledger lines) | 'extra' | 'decor' */
 const OBJS = [
   {id:'boards', x:6,y:3, kind:'house', label:'walls', title:'The walls', lines:['boards'],
-   quote:'I have thus a tight shingled and plastered house, ten feet wide by fifteen long, eight-feet posts, with a garret and a closet, a large window on each side, two trap doors, one door at the end, and a brick fireplace opposite.', src:'Economy',
+   quote:'I have thus a tight shingled and plastered house, ten feet wide by fifteen long, and eight-feet posts, with a garret and a closet, a large window on each side, two trap doors, one door at the end, and a brick fireplace opposite.', src:'Economy',
    ctx:'Most of the boards came from a shanty. Thoreau bought it from James Collins, an Irish laborer on the Fitchburg Railroad, for $4.25, took it apart, and built with the boards.'},
   {id:'laths', x:10,y:3, kind:'house', label:'laths behind the plaster', title:'Behind the plaster', lines:['laths'],
    ctx:'Laths are thin strips of wood nailed across the wall frame. Wet plaster is pressed onto them and grips the gaps as it dries.'},
   {id:'window', x:8,y:3, kind:'house', label:'window', title:'A large window on each side', lines:['windows'],
-   ctx:'Both windows were bought used, glass and all. Everything he could get second-hand, he did.'},
+   ctx:'Both windows were bought used, glass and all.'},
   {id:'shingles', x:11,y:8, kind:'house', label:'shingled wall', title:'The shingles', lines:['shingles'],
    ctx:'“Refuse” shingles were rejects: cheap, second-quality shingles that builders passed over. Thoreau used them on the roof and the sides.'},
   {id:'hair', x:6,y:8, kind:'house', label:'plastered wall', title:'The plaster', lines:['hair'],
@@ -276,7 +276,7 @@ const OBJS = [
   {id:'door', x:4,y:6, kind:'house', label:'door', title:'One door at the end', lines:['hinges','latch'],
    ctx:'No lock, just a latch. Thoreau later wrote that he never fastened his door, night or day, even when he was away for several days.'},
   {id:'pack', x:1,y:5, kind:'house', solid:true, draw:'pack', label:'bundle of boards', title:'The road from Concord', lines:['transport'],
-   ctx:'He paid $1.40 to have materials hauled to the pond, and carried much of the rest himself.'},
+   ctx:'He spent $1.40 on hauling his materials to the pond, and notes in the margin that he carried a good part of them on his back.'},
 
   /* extras */
   {id:'bed', x:5,y:4, kind:'extra', solid:true, draw:'bed', label:'furniture', title:'Furniture',
@@ -285,7 +285,7 @@ const OBJS = [
    ctx:'No price for the furniture in the house ledger. He made some of it himself, and the rest falls under a two-dollar line for oil and household things.'},
   {id:'desk', x:7,y:4, kind:'extra', solid:true, draw:'desk', label:'desk', title:'Three pieces of limestone',
    quote:'…they required to be dusted daily, when the furniture of my mind was all undusted still…', src:'Economy',
-   ctx:'Three pretty stones sit on Thoreau’s desk. What do you do with them?',
+   ctx:'Three pieces of limestone sit on Thoreau’s desk. What do you do with them?',
    choices:[
      {label:'Throw them out the window', other:'thrown out', result:'Out the window they go. That’s what Thoreau did, “in disgust.” Fewer things means fewer chores.'},
      {label:'Keep them and dust them daily', other:'kept, dusted daily', result:'Then you will dust them every day. Thoreau decided his mind needed the dusting more than his stones did.'}]},
@@ -309,9 +309,9 @@ const OBJS = [
      {label:'Accept it', other:'accepted', result:'It’s yours. Now it has to be shaken out, swept around and kept dry. Even a free thing costs a little life.'}]},
   {id:'beans', x:14,y:5, kind:'extra', solid:true, draw:'sign', label:'bean-field', title:'The bean-field',
    other:{name:'Bean-field, profit', q:3486},
-   rows:[{name:'Outgoes for one year of farming', q:5890},{name:'Produce sold', q:9376},{name:'Profit', q:3486, sum:true}],
+   rows:[{name:'Farm outgoes, first season (implements, seed, work)', q:5890},{name:'Income from the farm', q:9376},{name:'Profit', q:3486, sum:true}],
    quote:'I was determined to know beans.', src:'The Bean-Field',
-   ctx:'Thoreau planted mostly beans and sold what he grew. It was the one account that came out ahead.'},
+   ctx:'He grew beans, potatoes, peas and corn, and hired a team and a man for the ploughing. The farm was the one account that brought money in.'},
   {id:'stones', x:6,y:10, kind:'extra', solid:true, draw:'stones', label:'stones and sand', title:'Timber, stones and sand',
    other:{name:'Timber, stones, sand', q:0},
    rows:[{name:'Timber, stones and sand', q:0}],
