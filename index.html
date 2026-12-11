@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walden Ledger</title>
+<style>
+:root{
+  --ink:#2b2118; --paper:#f3e9cf; --rule:#d4c49b; --red:#9b2f22;
+  --night:#161c13; --gold:#e6c35c; --moss:#4b5d3a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--night);color:#e9e2cc;font-family:Georgia,"Times New Roman",serif}
+.mono{font-family:ui-monospace,Menlo,"Courier New",monospace}
+
+header.top{max-width:1300px;margin:0 auto;padding:16px 20px 8px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+header.top h1{margin:0;font-size:24px;letter-spacing:.03em}
+header.top p{margin:0;opacity:.65;font-style:italic;font-size:14px}
+
+.wrap{max-width:1300px;margin:0 auto;padding:6px 20px 24px;display:flex;gap:20px;align-items:flex-start}
+.game{flex:1 1 auto;min-width:0}
+.stage{background:#000;border:3px solid #3b2a1c;border-radius:4px;box-shadow:0 0 0 3px #0c0f0a,0 14px 34px rgba(0,0,0,.5)}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges}
+.hint{font-family:ui-monospace,Menlo,"Courier New",monospace;font-size:13px;padding:10px 2px;min-height:36px;color:#cfc6a8}
+.hint b{color:var(--gold)}
+.credits{font-size:12px;opacity:.55;margin-top:6px;line-height:1.5}
+
+/* ---------- ledger ---------- */
+aside.ledger{flex:0 0 330px;background:var(--paper);color:var(--ink);border-radius:3px;padding:18px 20px 20px;box-shadow:0 12px 30px rgba(0,0,0,.45);border-top:6px double var(--red)}
+aside.ledger h2{margin:0;font-size:24px}
+.sub{font-style:italic;font-size:13px;color:#6d5d40;margin:2px 0 12px}
+ol.lines{list-style:none;padding:0;margin:0}
+ol.lines li{display:grid;grid-template-columns:auto 1fr auto;column-gap:6px;align-items:baseline;padding:5px 0 4px;border-bottom:1px solid var(--rule);font-size:14.5px}
+ol.lines .dots{border-bottom:1px dotted #a8966b;transform:translateY(-4px)}
+ol.lines .p{font-variant-numeric:tabular-nums;white-space:nowrap}
+ol.lines .nt{grid-column:1 / 4;font-size:12px;color:var(--red);font-style:italic}
+ol.lines li.blank{color:#b3a37c}
+ol.lines li.fresh{animation:ink 1.2s ease}
+@keyframes ink{from{background:rgba(230,195,92,.55)}to{background:transparent}}
+.total{display:flex;justify-content:space-between;font-weight:bold;font-size:17px;padding:8px 0 2px;border-bottom:3px double var(--ink)}
+.total-life{font:12px ui-monospace,Menlo,monospace;color:#5d6b3c;margin-top:4px}
+.prog{font:12px ui-monospace,Menlo,monospace;margin:12px 0 8px;color:#5a4a30}
+.meter{height:6px;background:#e0d3ad;border-radius:3px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--moss);transition:width .4s}
+aside.ledger h3{font-size:15px;margin:18px 0 4px;border-bottom:1px solid var(--rule);padding-bottom:3px}
+ul.other{list-style:none;padding:0;margin:0;font-size:13.5px}
+ul.other li{padding:3px 0;display:flex;justify-content:space-between;gap:8px}
+ul.other li span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+ul.other li.empty{color:#a8976f;font-style:italic}
+
+/* ---------- buttons ---------- */
+button.btn{font:600 14px ui-monospace,Menlo,"Courier New",monospace;padding:10px 16px;background:var(--ink);color:var(--paper);border:0;border-radius:2px;cursor:pointer}
+button.btn:hover{background:#4a3828}
+button.btn.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+button.btn.alt:hover{background:rgba(0,0,0,.06)}
+button.btn.wide{width:100%;margin-top:14px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.k{font-weight:400;opacity:.6;margin-left:6px;font-size:11px}
+
+/* ---------- popups ---------- */
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,10,6,.62);z-index:20;padding:16px}
+.modal.show{display:flex}
+.card{background:var(--paper);color:var(--ink);max-width:580px;width:100%;max-height:calc(100vh - 32px);overflow:auto;border-radius:3px;padding:22px 28px 24px;box-shadow:0 20px 60px rgba(0,0,0,.6);border-top:6px double var(--red)}
+.card.wide{max-width:780px}
+.kicker{font:12px ui-monospace,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:#7a6a4a}
+.card h2{font-size:26px;margin:4px 0 12px;line-height:1.15}
+table.rows{width:100%;border-collapse:collapse;margin:6px 0 14px}
+table.rows td{padding:7px 0 6px;border-bottom:1px solid var(--rule);vertical-align:baseline}
+table.rows td.price{text-align:right;font-variant-numeric:tabular-nums;font-size:21px;white-space:nowrap;padding-left:12px}
+table.rows .life{display:block;font:12px ui-monospace,Menlo,monospace;color:#5d6b3c;margin-top:2px}
+table.rows .note{display:block;color:var(--red);font-style:italic;font-size:14px;margin-top:2px}
+table.rows tr.sum td{font-weight:bold;border-bottom:3px double var(--ink)}
+blockquote{margin:12px 0;padding:10px 14px;border-left:3px solid var(--red);background:rgba(255,255,255,.4);font-style:italic;line-height:1.5}
+cite{display:block;font-style:normal;font-size:12px;margin-top:6px;color:#6d5d40}
+.ctx{font-size:15.5px;line-height:1.55;margin:10px 0 0}
+.result{font-size:16px;line-height:1.55;background:rgba(75,93,58,.12);padding:10px 14px;border-radius:2px;margin-top:12px}
+.card p{line-height:1.55}
+
+/* ---------- ending ---------- */
+.big{font-size:40px;font-weight:bold;margin:4px 0 0}
+.bar-row{display:grid;grid-template-columns:210px 1fr;gap:12px;align-items:center;margin:10px 0}
+.bar-row .lbl{font-size:14px;line-height:1.3}
+.bar-wrap{display:flex;align-items:center;gap:8px}
+.bar{height:20px;background:var(--moss);min-width:3px;border-radius:1px}
+.bar.th{background:var(--red)}
+.bar-val{font:12px ui-monospace,Menlo,monospace;white-space:nowrap}
+.calc{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:10px 0}
+.calc label{font:12px ui-monospace,Menlo,monospace;display:flex;flex-direction:column;gap:4px}
+.calc input{font:16px Georgia,serif;padding:8px;border:1px solid #b7a679;background:#fffaf0;color:var(--ink);border-radius:2px;width:100%}
+.calc-out{font-size:16px;line-height:1.55;background:rgba(75,93,58,.12);padding:12px 14px;border-radius:2px}
+hr.rule{border:0;border-top:1px solid var(--rule);margin:22px 0}
+
+/* ---------- touch pad ---------- */
+.pad{display:none;justify-content:space-between;align-items:center;margin-top:10px;user-select:none;-webkit-user-select:none}
+body.touch .pad{display:flex}
+.dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:4px}
+.dpad button,.look{background:#2c3a24;color:#e9e2cc;border:2px solid #4b5d3a;border-radius:8px;font-size:22px;touch-action:none}
+.dpad button:active,.look:active{background:#4b5d3a}
+.look{width:96px;height:96px;border-radius:50%;font:700 16px ui-monospace,Menlo,monospace}
+
+@media (max-width:920px){
+  .wrap{flex-direction:column}
+  aside.ledger{flex-basis:auto;width:100%}
+  .bar-row{grid-template-columns:1fr}
+  .calc{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Walden Ledger</h1>
+  <p>A walk through the house Henry David Thoreau built for $28.12½</p>
+</header>
+
+<div class="wrap">
+  <main class="game">
+    <div class="stage"><canvas id="cv" width="320" height="208" aria-label="Pixel-art map of Thoreau's house at Walden Pond"></canvas></div>
+    <div class="hint" id="hint"></div>
+    <div class="pad" id="pad">
+      <div class="dpad">
+        <span></span><button data-d="up" aria-label="Up">▲</button><span></span>
+        <button data-d="left" aria-label="Left">◀</button><span></span><button data-d="right" aria-label="Right">▶</button>
+        <span></span><button data-d="down" aria-label="Down">▼</button><span></span>
+      </div>
+      <button class="look" id="lookBtn">LOOK</button>
+    </div>
+    <div class="credits">
+      Quotations from Henry David Thoreau, <i>Walden; or, Life in the Woods</i> (1854).
+      A game by <span id="author">Your Name</span>.
+    </div>
+  </main>
+
+  <aside class="ledger" aria-live="polite">
+    <h2>Ledger</h2>
+    <div class="sub">House at Walden Pond, 1845</div>
+    <ol class="lines" id="lines"></ol>
+    <div class="total"><span>In all</span><span id="total">$0.00</span></div>
+    <div class="total-life" id="totalLife">≈ 0 days of a laborer’s life</div>
+    <div class="prog" id="prog">0 of 13 lines found</div>
+    <div class="meter"><i id="meter"></i></div>
+    <h3>Other accounts</h3>
+    <ul class="other" id="other"></ul>
+    <button class="btn wide" id="closeBooks">Close the books →</button>
+  </aside>
+</div>
+
+<!-- intro -->
+<div class="modal show" id="intro">
+  <div class="card">
+    <div class="kicker">Concord, Massachusetts · 1845</div>
+    <h2>Walden Ledger</h2>
+    <p>In 1845 Henry David Thoreau built a one-room house beside Walden Pond. In <i>Walden</i> he wrote down what every piece of it cost, down to the half-cent.</p>
+    <p>Walk around his house and look for the <b style="color:#b8860b">✦ sparkles</b>. Each one is a line from his ledger. Find all <b>13 lines</b> to close the books.</p>
+    <blockquote>“The cost of a thing is the amount of what I will call life which is required to be exchanged for it, immediately or in the long run.”<cite>— Thoreau, <i>Walden</i>, “Economy”</cite></blockquote>
+    <p>So every price here is shown twice: in dollars, and in <b>days of a laborer’s life</b>, using Thoreau’s own estimate that a day’s work was worth about $1. (For small amounts we assume a ten-hour working day.)</p>
+    <p class="mono" style="font-size:13px">Arrow keys or WASD: walk &nbsp;·&nbsp; Space: look &nbsp;·&nbsp; On a phone, use the buttons</p>
+    <div class="btns"><button class="btn" id="startBtn">Begin <span class="k">Enter</span></button></div>
+  </div>
+</div>
+
+<!-- item popup -->
+<div class="modal" id="pop" role="dialog" aria-modal="true"><div class="card" id="popCard"></div></div>
+
+<!-- ending -->
+<div class="modal" id="end" role="dialog" aria-modal="true">
+  <div class="card wide">
+    <div class="kicker">The books are closed</div>
+    <h2>What Thoreau’s house cost</h2>
+    <div class="big">$28.12½</div>
+    <p style="margin-top:4px">About <b>28 days</b> of a laborer’s life, at Thoreau’s own rate of a dollar a day.</p>
+    <p class="ctx" style="margin-top:2px">Not counted: the timber, stones and sand, “which I claimed by squatter’s right.”</p>
+
+    <hr class="rule">
+    <h3 style="margin:0 0 6px">Measured in days of labor</h3>
+    <div class="bar-row"><div class="lbl"><b>Thoreau’s house</b><br>$28.12½</div><div class="bar-wrap"><div class="bar th" style="width:3.5%"></div><span class="bar-val">28 days</span></div></div>
+    <div class="bar-row"><div class="lbl">One year’s rent on a student’s room at Harvard<br>$30</div><div class="bar-wrap"><div class="bar" style="width:3.75%"></div><span class="bar-val">30 days, every year</span></div></div>
+    <div class="bar-row"><div class="lbl">An average house in Concord<br>about $800</div><div class="bar-wrap"><div class="bar" style="width:82%"></div><span class="bar-val">800 days’ wages</span></div></div>
+    <blockquote>“An average house in this neighborhood costs perhaps eight hundred dollars, and to lay up this sum will take from ten to fifteen years of the laborer’s life, even if he is not encumbered with a family.”<cite>— Thoreau, <i>Walden</i>, “Economy”</cite></blockquote>
+    <p class="ctx">Thoreau also points out that a single year’s rent on a student’s room at Cambridge cost more than his whole house.</p>
+
+    <hr class="rule">
+    <h3 style="margin:0 0 6px">His first eight months, all accounts</h3>
+    <table class="rows">
+      <tr><td>House</td><td class="price">$28.12½</td></tr>
+      <tr><td>Farm, one year</td><td class="price">$14.72½</td></tr>
+      <tr><td>Food, eight months</td><td class="price">$8.74</td></tr>
+      <tr><td>Clothing, etc., eight months</td><td class="price">$8.40¾</td></tr>
+      <tr><td>Oil, etc., eight months</td><td class="price">$2.00</td></tr>
+      <tr class="sum"><td>In all</td><td class="price">$61.99¾</td></tr>
+      <tr><td>Earned: farm produce sold, plus day-labor</td><td class="price">$36.78</td></tr>
+    </table>
+
+    <hr class="rule">
+    <h3 style="margin:0 0 4px">Your ledger</h3>
+    <p class="ctx" style="margin-top:0">Price something you want in hours of your own life.</p>
+    <div class="calc">
+      <label>Thing you want<input id="yItem" value="a new phone"></label>
+      <label>Its price ($)<input id="yPrice" type="number" min="0" step="any" value="800"></label>
+      <label>Your hourly wage ($)<input id="yWage" type="number" min="0" step="any" value="15"></label>
+    </div>
+    <div class="calc-out" id="yOut"></div>
+
+    <blockquote>“Simplicity, simplicity, simplicity!”<cite>— Thoreau, <i>Walden</i>, “Where I Lived, and What I Lived For”</cite></blockquote>
+    <div class="btns">
+      <button class="btn" id="keepWalking">Keep walking</button>
+      <button class="btn alt" id="restart">Start over</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =========================================================
+   DATA: Thoreau's ledger, from Walden, "Economy"
+   Money is stored in quarter-cents (q) so ½ and ¾ cents stay exact.
+   ========================================================= */
+const LINES = {
+  boards:    {name:'Boards',                              q:3214, note:'mostly shanty boards'},
+  shingles:  {name:'Refuse shingles for roof and sides',  q:1600},
+  laths:     {name:'Laths',                               q:500},
+  windows:   {name:'Two second-hand windows with glass',  q:972},
+  bricks:    {name:'One thousand old brick',              q:1600},
+  lime:      {name:'Two casks of lime',                   q:960,  note:'That was high.'},
+  hair:      {name:'Hair',                                q:124,  note:'More than I needed.'},
+  mantle:    {name:'Mantle-tree iron',                    q:60},
+  nails:     {name:'Nails',                               q:1560},
+  hinges:    {name:'Hinges and screws',                   q:56},
+  latch:     {name:'Latch',                               q:40},
+  chalk:     {name:'Chalk',                               q:4},
+  transport: {name:'Transportation',                      q:560,  note:'I carried a good part on my back.'},
+};
+const HOUSE_ORDER = ['boards','shingles','laths','windows','bricks','lime','hair','mantle','nails','hinges','latch','chalk','transport'];
+
+/* Map: 20 x 13 tiles of 16px.
+   T tree  . grass  p path  s sand  ~ water  # wall  W window  D door  f floor  F fireplace  b beans */
+const MAP = [
+  "TTTTTTTTTTTTTTTTTTTT",
+  "TT.T...TT..T..TT.TTT",
+  "T..........T.....T.T",
+  "T...####W####......T",
+  "T...#fffffff#......T",
+  "T...#fffffffF......T",
+  "ppppDfffffffF..bbbbT",
+  "T...#fffffff#..bbbbT",
+  "T...####W####..bbbbT",
+  "T..............bbbbT",
+  "T.ssssssssssssssss.T",
+  "~~~~~~~~~~~~~~~~~~~~",
+  "~~~~~~~~~~~~~~~~~~~~",
+];
+const TILE=16, COLS=20, ROWS=13, W=COLS*TILE, H=ROWS*TILE;
+const SOLID_TILES = new Set(['T','~','#','W','F']);
+
+/* Things in the world. kind: 'house' (ledger lines) | 'extra' | 'decor' */
+const OBJS = [
+  {id:'boards', x:6,y:3, kind:'house', label:'walls', title:'The walls', lines:['boards'],
+   quote:'I have thus a tight shingled and plastered house, ten feet wide by fifteen long, eight-feet posts, with a garret and a closet, a large window on each side, two trap doors, one door at the end, and a brick fireplace opposite.', src:'Economy',
+   ctx:'Most of the boards came from a shanty. Thoreau bought it from James Collins, an Irish laborer on the Fitchburg Railroad, for $4.25, took it apart, and built with the boards.'},
+  {id:'laths', x:10,y:3, kind:'house', label:'laths behind the plaster', title:'Behind the plaster', lines:['laths'],
+   ctx:'Laths are thin strips of wood nailed across the wall frame. Wet plaster is pressed onto them and grips the gaps as it dries.'},
+  {id:'window', x:8,y:3, kind:'house', label:'window', title:'A large window on each side', lines:['windows'],
+   ctx:'Both windows were bought used, glass and all. Everything he could get second-hand, he did.'},
+  {id:'shingles', x:11,y:8, kind:'house', label:'shingled wall', title:'The shingles', lines:['shingles'],
+   ctx:'“Refuse” shingles were rejects: cheap, second-quality shingles that builders passed over. Thoreau used them on the roof and the sides.'},
+  {id:'hair', x:6,y:8, kind:'house', label:'plastered wall', title:'The plaster', lines:['hair'],
+   ctx:'Animal hair was mixed into lime plaster to hold it together and keep it from cracking. Thoreau admits in the margin that he bought too much.'},
+  {id:'mantle', x:12,y:5, kind:'house', label:'mantle iron', title:'Over the hearth', lines:['mantle'],
+   ctx:'A mantle-tree iron is the bar that holds up the bricks above the fireplace opening. Fifteen cents of iron, and the chimney stands.'},
+  {id:'bricks', x:12,y:6, kind:'house', label:'brick fireplace', title:'The fireplace', lines:['bricks'],
+   ctx:'Thoreau built the chimney and fireplace himself out of a thousand used bricks, so the house could be lived in through a New England winter.'},
+  {id:'lime', x:14,y:3, kind:'house', solid:true, draw:'casks', label:'casks of lime', title:'Two casks of lime', lines:['lime'],
+   ctx:'Lime, mixed with sand and water, makes mortar for the bricks and plaster for the walls. His note in the margin says he paid too much.'},
+  {id:'bench', x:2,y:3, kind:'house', solid:true, draw:'sawhorse', label:'workbench', title:'The workbench', lines:['nails','chalk'],
+   ctx:'Nails were one of the biggest costs on the list. The chalk, one cent, was for marking where to cut.'},
+  {id:'door', x:4,y:6, kind:'house', label:'door', title:'One door at the end', lines:['hinges','latch'],
+   ctx:'No lock, just a latch. Thoreau later wrote that he never fastened his door, night or day, even when he was away for several days.'},
+  {id:'pack', x:1,y:5, kind:'house', solid:true, draw:'pack', label:'bundle of boards', title:'The road from Concord', lines:['transport'],
+   ctx:'He paid $1.40 to have materials hauled to the pond, and carried much of the rest himself.'},
+
+  /* extras */
+  {id:'bed', x:5,y:4, kind:'extra', solid:true, draw:'bed', label:'furniture', title:'Furniture',
+   other:{name:'Furniture', val:'made or cheap'},
+   quote:'My furniture, part of which I made myself… consisted of a bed, a table, a desk, three chairs, a looking-glass three inches in diameter, a pair of tongs and andirons, a kettle, a skillet, and a frying-pan…', src:'Economy',
+   ctx:'No price for the furniture in the house ledger. He made some of it himself, and the rest falls under a two-dollar line for oil and household things.'},
+  {id:'desk', x:7,y:4, kind:'extra', solid:true, draw:'desk', label:'desk', title:'Three pieces of limestone',
+   quote:'…they required to be dusted daily, when the furniture of my mind was all undusted still…', src:'Economy',
+   ctx:'Three pretty stones sit on Thoreau’s desk. What do you do with them?',
+   choices:[
+     {label:'Throw them out the window', other:'thrown out', result:'Out the window they go. That’s what Thoreau did, “in disgust.” Fewer things means fewer chores.'},
+     {label:'Keep them and dust them daily', other:'kept, dusted daily', result:'Then you will dust them every day. Thoreau decided his mind needed the dusting more than his stones did.'}]},
+  {id:'table', x:9,y:6, kind:'extra', solid:true, draw:'table', label:'table and chairs', title:'Three chairs',
+   other:{name:'Three chairs', val:'—'},
+   quote:'I had three chairs in my house; one for solitude, two for friendship, three for society.', src:'Visitors',
+   ctx:'A ten-by-fifteen-foot house, and still room for company.'},
+  {id:'chair1', x:8,y:6, kind:'decor', solid:true, draw:'chair'},
+  {id:'chair2', x:10,y:6, kind:'decor', solid:true, draw:'chair'},
+  {id:'chair3', x:9,y:7, kind:'decor', solid:true, draw:'chair'},
+  {id:'food', x:5,y:7, kind:'extra', solid:true, draw:'barrel', label:'pantry barrel', title:'The pantry',
+   other:{name:'Food, eight months', q:3496},
+   rows:[{name:'Food for eight months', q:3496}],
+   quote:'Yes, I did eat $8.74, all told…', src:'Economy',
+   ctx:'Mostly rice, molasses, rye and Indian meal, with a little pork. That is just over a dollar a month.'},
+  {id:'mat', x:3,y:6, kind:'extra', draw:'mat', label:'offered mat', title:'A lady offers you a mat',
+   quote:'…as I had no room to spare within the house, nor time to spare within or without to shake it, I declined it, preferring to wipe my feet on the sod before my door.', src:'Economy',
+   ctx:'A neighbor holds out a doormat. A gift, free of charge.',
+   choices:[
+     {label:'Decline it', other:'declined', result:'You wipe your feet on the grass instead, like Thoreau. As he put it: “It is best to avoid the beginnings of evil.”'},
+     {label:'Accept it', other:'accepted', result:'It’s yours. Now it has to be shaken out, swept around and kept dry. Even a free thing costs a little life.'}]},
+  {id:'beans', x:14,y:5, kind:'extra', solid:true, draw:'sign', label:'bean-field', title:'The bean-field',
+   other:{name:'Bean-field, profit', q:3486},
+   rows:[{name:'Outgoes for one year of farming', q:5890},{name:'Produce sold', q:9376},{name:'Profit', q:3486, sum:true}],
+   quote:'I was determined to know beans.', src:'The Bean-Field',
+   ctx:'Thoreau planted mostly beans and sold what he grew. It was the one account that came out ahead.'},
+  {id:'stones', x:6,y:10, kind:'extra', solid:true, draw:'stones', label:'stones and sand', title:'Timber, stones and sand',
+   other:{name:'Timber, stones, sand', q:0},
+   rows:[{name:'Timber, stones and sand', q:0}],
+   quote:'These are all the materials excepting the timber, stones and sand, which I claimed by squatter’s right.', src:'Economy',
+   ctx:'The land belonged to his friend Ralph Waldo Emerson. Thoreau took the rest of what he needed from the woods and the shore.'},
+  {id:'boat', x:12,y:11, kind:'extra', draw:'boat', label:'boat on the pond', title:'Walden Pond',
+   other:{name:'An afternoon on the pond', val:'free'},
+   quote:'Time is but the stream I go a-fishing in.', src:'Where I Lived, and What I Lived For',
+   ctx:'No line in the ledger for this one.'},
+];
+
+/* =========================================================
+   STATE
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+let state = 'intro';           // intro | play | popup | end
+let found, otherFound, freshLine, endShown, popObj, nearest;
+const player = {x:16, y:92, dir:'right', moving:false, anim:0};
+const keys = new Set();
+let t = 0;
+
+function reset(){
+  found = new Set();
+  otherFound = new Map();
+  freshLine = null; endShown = false; popObj = null; nearest = null;
+  OBJS.forEach(o => { o.visited = false; o.choice = undefined; o.gone = false; });
+  Object.assign(player, {x:16, y:92, dir:'right', moving:false, anim:0});
+  renderLedger();
+}
+
+/* =========================================================
+   MONEY & LIFE
+   ========================================================= */
+function fmt(q){
+  const c = Math.floor(q/4), f = q % 4;
+  return '$' + Math.floor(c/100) + '.' + String(c%100).padStart(2,'0') + ['','¼','½','¾'][f];
+}
+function r1(n){ return (Math.round(n*10)/10).toString(); }
+function life(q){
+  const dollars = q/400;                // $1 = one day of labor (Thoreau's estimate)
+  if (q === 0) return 'no labor at all';
+  if (dollars >= 1) return '≈ ' + r1(dollars) + (dollars === 1 ? ' day' : ' days') + ' of a laborer’s life';
+  const hours = dollars*10;             // assume a ten-hour working day
+  if (hours >= 1) return '≈ ' + r1(hours) + ' hours of a laborer’s life';
+  return '≈ ' + Math.round(hours*60) + ' minutes of a laborer’s life';
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* =========================================================
+   LEDGER PANEL
+   ========================================================= */
+function renderLedger(){
+  let total = 0;
+  $('#lines').innerHTML = HOUSE_ORDER.map(id => {
+    const L = LINES[id];
+    if (!found.has(id)) return '<li class="blank"><span>· · · · · ·</span><span class="dots"></span><span class="p">?</span></li>';
+    total += L.q;
+    return `<li class="${id===freshLine?'fresh':''}"><span>${L.name}</span><span class="dots"></span><span class="p">${fmt(L.q)}</span>${L.note?`<span class="nt">${L.note}</span>`:''}</li>`;
+  }).join('');
+  $('#total').textContent = fmt(total);
+  $('#totalLife').textContent = total ? life(total) : '≈ 0 days of a laborer’s life';
+  $('#prog').textContent = `${found.size} of 13 lines found`;
+  $('#meter').style.width = (found.size/13*100) + '%';
+  const extras = OBJS.filter(o => o.kind === 'extra');
+  $('#other').innerHTML = otherFound.size
+    ? [...otherFound.values()].map(o => `<li><span>${o.name}</span><span>${o.val}</span></li>`).join('')
+      + `<li class="empty">${otherFound.size} of ${extras.length} found</li>`
+    : `<li class="empty">Explore around the house… (0 of ${extras.length})</li>`;
+  $('#closeBooks').textContent = found.size === 13 ? 'Close the books →' : 'Close the books early →';
+}
+
+/* =========================================================
+   PIXEL ART
+   ========================================================= */
+function R(c,x,y,w,h,col){ c.fillStyle=col; c.fillRect(x,y,w,h); }
+function hh(x,y,i){
+  let n = Math.imul(x+1,374761393) ^ Math.imul(y+7,668265263) ^ Math.imul(i+3,2246822519);
+  n = Math.imul(n ^ (n>>>13), 1274126177);
+  return (n ^ (n>>>16)) >>> 0;
+}
+function specks(c,x0,y0,tx,ty,base,cols,count,h=1){
+  R(c,x0,y0,16,16,base);
+  for(let i=0;i<count;i++) R(c,x0+hh(tx,ty,i)%16, y0+hh(tx,ty,i+40)%15, 1, h, cols[i%cols.length]);
+}
+const WALL='#7d5130';
+function drawWall(c,x0,y0,tx,ty){
+  R(c,x0,y0,16,16,WALL);
+  for(let yy=0;yy<16;yy+=4){
+    R(c,x0,y0+yy,16,1,'#5a3820');
+    R(c,x0+2+hh(tx,ty,yy)%11, y0+yy+1, 1, 3, '#5f3d22');
+    R(c,x0,y0+yy+1,16,1,'#8d5f38');
+  }
+}
+function drawTile(c,ch,tx,ty){
+  const x0=tx*TILE, y0=ty*TILE;
+  switch(ch){
+    case '.': specks(c,x0,y0,tx,ty,'#5f8f3e',['#4f7d33','#77a84d'],8,2); break;
+    case 'T': {
+      specks(c,x0,y0,tx,ty,'#5f8f3e',['#4f7d33','#77a84d'],5,2);
+      R(c,x0+3,y0+13,10,2,'#4a7431');
+      R(c,x0+7,y0+11,2,4,'#5a3a22');
+      for(let r=0;r<12;r++){
+        const hw = Math.min(7, r<4 ? r+1 : r<8 ? r-1 : r-3);
+        R(c,x0+8-hw,y0+r,hw*2,1,'#2e5a2b');
+        R(c,x0+8-hw,y0+r,Math.max(1,hw-1),1,'#3d7536');
+      }
+      break; }
+    case 'p': specks(c,x0,y0,tx,ty,'#a48660',['#8f7350','#bba077'],9); break;
+    case 's': specks(c,x0,y0,tx,ty,'#d4bf88',['#bea96f','#e3d3a2'],9); break;
+    case '~': R(c,x0,y0,16,16,'#386a92'); if(ty===11) R(c,x0,y0,16,2,'#6f9fc2'); break;
+    case '#': drawWall(c,x0,y0,tx,ty); break;
+    case 'W':
+      drawWall(c,x0,y0,tx,ty);
+      R(c,x0+3,y0+3,10,10,'#e8e0c8'); R(c,x0+4,y0+4,8,8,'#9fcbe0');
+      R(c,x0+7,y0+4,2,8,'#e8e0c8'); R(c,x0+4,y0+7,8,2,'#e8e0c8'); R(c,x0+5,y0+5,2,1,'#e6f6ff');
+      break;
+    case 'f': case 'D':
+      R(c,x0,y0,16,16,'#b88b5c');
+      for(let k=3;k<16;k+=4){ R(c,x0+k,y0,1,16,'#9c7148'); R(c,x0+k-3,y0+hh(tx,ty,k)%14,3,1,'#a37a4f'); }
+      if(ch==='D'){ R(c,x0,y0,16,3,WALL); R(c,x0,y0+13,16,3,WALL); R(c,x0,y0+3,3,10,'#6b4426'); R(c,x0+3,y0+3,9,2,'#5b3a22'); R(c,x0+10,y0+4,2,1,'#c9a46a'); }
+      break;
+    case 'F':
+      R(c,x0,y0,16,16,'#9c4a34');
+      for(let yy=0;yy<16;yy+=4){ R(c,x0,y0+yy,16,1,'#c8b49a'); for(let xx=(yy/4)%2?2:6;xx<16;xx+=8) R(c,x0+xx,y0+yy,1,4,'#c8b49a'); }
+      break;
+    case 'b':
+      R(c,x0,y0,16,16,'#6b4a2c'); R(c,x0,y0+3,16,2,'#58391f'); R(c,x0,y0+11,16,2,'#58391f');
+      for(const yy of [6,14]) for(const xx of [2,7,12]){ R(c,x0+xx,y0+yy-2,1,3,'#4f9a3c'); R(c,x0+xx-1,y0+yy-1,3,1,'#4f9a3c'); R(c,x0+xx,y0+yy-2,1,1,'#86c95f'); }
+      break;
+  }
+}
+
+/* static background, drawn once */
+const bg = document.createElement('canvas'); bg.width=W; bg.height=H;
+(function(){
+  const c = bg.getContext('2d');
+  for(let ty=0;ty<ROWS;ty++) for(let tx=0;tx<COLS;tx++) drawTile(c, MAP[ty][tx], tx, ty);
+  // fireplace opening spanning the two F tiles (faces into the room)
+  R(c,12*16,5*16+9,6,14,'#1b120d');
+  R(c,12*16,5*16+8,7,1,'#4a4a4a');   // mantle-tree iron
+})();
+
+/* props */
+const PROPS = {
+  bed(c,x,y){ R(c,x+2,y+1,12,14,'#5b3a22'); R(c,x+3,y+2,10,4,'#efe8d6'); R(c,x+3,y+6,10,8,'#5e7393'); R(c,x+3,y+6,10,1,'#7d93b3'); },
+  desk(c,x,y,o){ R(c,x+1,y+3,14,9,'#6e4729'); R(c,x+1,y+3,14,2,'#8a5c36'); R(c,x+2,y+12,2,3,'#5b3a22'); R(c,x+12,y+12,2,3,'#5b3a22');
+    R(c,x+6,y+8,5,3,'#f1ead6');
+    if(o.choice !== 0){ R(c,x+2,y+5,3,2,'#d8d5cb'); R(c,x+6,y+5,2,2,'#bdbab0'); R(c,x+10,y+5,3,3,'#cfccc2'); } },
+  table(c,x,y){ R(c,x+2,y+3,12,10,'#7b4f2d'); R(c,x+2,y+3,12,2,'#956238'); R(c,x+6,y+6,4,3,'#efe8d6'); R(c,x+3,y+13,2,2,'#5b3a22'); R(c,x+11,y+13,2,2,'#5b3a22'); },
+  chair(c,x,y){ R(c,x+4,y+5,8,7,'#6b4426'); R(c,x+4,y+3,8,2,'#553419'); R(c,x+4,y+12,1,3,'#553419'); R(c,x+11,y+12,1,3,'#553419'); },
+  barrel(c,x,y){ R(c,x+3,y+3,10,12,'#7a5130'); R(c,x+3,y+5,10,1,'#3d2a1a'); R(c,x+3,y+12,10,1,'#3d2a1a'); R(c,x+4,y+2,8,2,'#8f6640'); R(c,x+10,y,3,4,'#c9a46a'); },
+  sawhorse(c,x,y){ R(c,x+2,y+8,1,7,'#5b3a22'); R(c,x+13,y+8,1,7,'#5b3a22'); R(c,x+1,y+6,14,3,'#b08458'); R(c,x+1,y+6,14,1,'#c99c6c');
+    R(c,x+5,y+10,5,5,'#5b3a22'); R(c,x+6,y+10,3,1,'#9aa0a6'); R(c,x+11,y+4,3,2,'#f4f1e6'); },
+  casks(c,x,y){ R(c,x+1,y+5,6,10,'#8a6a45'); R(c,x+1,y+4,6,2,'#efeee6'); R(c,x+1,y+9,6,1,'#5b3a22');
+    R(c,x+8,y+3,7,12,'#8a6a45'); R(c,x+8,y+2,7,2,'#efeee6'); R(c,x+8,y+8,7,1,'#5b3a22'); },
+  pack(c,x,y){ R(c,x+1,y+5,14,3,'#b78a5c'); R(c,x+2,y+8,13,3,'#a67a4e'); R(c,x+1,y+11,14,3,'#b78a5c');
+    R(c,x+4,y+5,1,9,'#e0cf9f'); R(c,x+11,y+5,1,9,'#e0cf9f'); },
+  mat(c,x,y,o){
+    if(o.choice === 1){ R(c,x+2,y+3,12,10,'#8a6f35'); R(c,x+3,y+4,10,8,'#b5964f'); for(let i=4;i<13;i+=3) R(c,x+i,y+4,1,8,'#9c7f3e'); }
+    else { R(c,x+3,y+7,10,5,'#b5964f'); for(let i=5;i<13;i+=3) R(c,x+i,y+7,1,5,'#8a6f35'); R(c,x+3,y+7,10,1,'#d0b46a'); } },
+  sign(c,x,y){ R(c,x+7,y+8,2,8,'#5b3a22'); R(c,x+2,y+2,12,7,'#a77d50'); R(c,x+2,y+2,12,1,'#c29763');
+    R(c,x+5,y+4,2,3,'#3f7a2e'); R(c,x+9,y+4,2,3,'#3f7a2e'); },
+  stones(c,x,y){ R(c,x+1,y+3,14,3,'#7a5130'); R(c,x+1,y+3,14,1,'#9a6c42'); R(c,x+3,y+8,5,4,'#9a978f'); R(c,x+8,y+7,5,5,'#b3b0a7'); R(c,x+6,y+11,6,3,'#85827a'); },
+  boat(c,x,y){ R(c,x+2,y+5,12,6,'#5b3a22'); R(c,x+4,y+6,8,4,'#8f6640'); R(c,x+7,y+6,2,4,'#6b4426'); R(c,x,y+9,16,1,'#c9a46a'); },
+};
+
+/* player sprite */
+const PAL = {k:'#2a1c13',h:'#3a2a1e',H:'#7a5a33',s:'#e6b48c',b:'#6b4428',r:'#4a3020',c:'#4b5d3a',w:'#e6dfc8',p:'#5c544a',B:'#241812'};
+const HEAD = ["................","......kkkk......",".....khhhhk.....","...kkHHHHHHkk...","..khhhhhhhhhhk..","...kkkkkkkkkk..."];
+const FRONT = ["....kssssssk....","....kskssksk....","....kbssssbk....","....kbbbbbbk....","...kccbbbbcck...","..kccccwwcccck..","..kscccwwcccsk..","...kcccccccck..."];
+const BACK  = ["....krrrrrrk....","....krrrrrrk....","....krrrrrrk....","....kccccccck...","...kcccccccck...","..kcccccccccck..","..ksccccccccsk..","...kcccccccck..."];
+const LEGS  = [["....kppkkppk....","....kBBkkBBk...."],["....kppk.kppk...","....kBBk..kBBk.."],["...kppk.kppk....","..kBBk..kBBk...."]];
+const SIDE  = [".......kkkk.....","......khhhhk....","....kkHHHHHHk...","...khhhhhhhhhhk.","....kkkkkkkkkk..",".....krrsssk....",".....krssksk....",".....krsbbbk....",".....kbbbbbk....","....kccccbbk....","....kccccccck...","....kccscccck...","....kcccccck...."];
+const SIDE_LEGS = [[".....kppppk.....",".....kBBBBk....."],["....kpk.kpk.....","...kBk...kBk...."]];
+function sprite(rows, flip){
+  const c = document.createElement('canvas'); c.width=16; c.height=16;
+  const g = c.getContext('2d');
+  rows.forEach((row,y)=>{ for(let x=0;x<16;x++){ const ch=row[x]; if(ch && ch!=='.' && PAL[ch]){ g.fillStyle=PAL[ch]; g.fillRect(flip?15-x:x,y,1,1);} } });
+  return c;
+}
+const SPR = {
+  down:  LEGS.map(l => sprite([...HEAD,...FRONT,...l])),
+  up:    LEGS.map(l => sprite([...HEAD,...BACK,...l])),
+  right: SIDE_LEGS.map(l => sprite([...SIDE,...l])),
+  left:  SIDE_LEGS.map(l => sprite([...SIDE,...l], true)),
+};
+
+/* =========================================================
+   WORLD LOGIC
+   ========================================================= */
+function present(o){ return !o.gone; }
+function solidAt(px,py){
+  if(px<0||py<0||px>=W||py>=H) return true;
+  const tx=Math.floor(px/TILE), ty=Math.floor(py/TILE);
+  if(SOLID_TILES.has(MAP[ty][tx])) return true;
+  return OBJS.some(o => o.solid && present(o) && o.x===tx && o.y===ty);
+}
+function canMove(nx,ny){
+  return !(solidAt(nx+4,ny+10)||solidAt(nx+11.9,ny+10)||solidAt(nx+4,ny+15.9)||solidAt(nx+11.9,ny+15.9));
+}
+function findNearest(){
+  const cx=player.x+8, cy=player.y+12;
+  let best=null, bd=22;
+  for(const o of OBJS){
+    if(o.kind==='decor' || !present(o)) continue;
+    const d=Math.hypot(o.x*16+8-cx, o.y*16+8-cy);
+    if(d<bd){ bd=d; best=o; }
+  }
+  return best;
+}
+
+const DIRS = {arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
+function update(dt){
+  let dx=0, dy=0;
+  if(keys.has('left')) dx--; if(keys.has('right')) dx++;
+  if(keys.has('up')) dy--;   if(keys.has('down')) dy++;
+  player.moving = !!(dx||dy);
+  if(player.moving){
+    if(dx&&dy){ dx*=0.7071; dy*=0.7071; }
+    const sp=72*dt;
+    if(dx && canMove(player.x+dx*sp, player.y)) player.x+=dx*sp;
+    if(dy && canMove(player.x, player.y+dy*sp)) player.y+=dy*sp;
+    player.dir = Math.abs(dx)>Math.abs(dy) ? (dx>0?'right':'left') : (dy>0?'down':'up');
+    player.anim += dt;
+  } else player.anim = 0;
+  const n = findNearest();
+  if(n!==nearest){ nearest=n; updateHint(); }
+}
+
+function updateHint(){
+  const h=$('#hint');
+  if(state!=='play'){ h.innerHTML=''; return; }
+  if(nearest) h.innerHTML = `<b>SPACE</b> look at the ${nearest.label}${nearest.visited?' (seen)':''}`;
+  else h.innerHTML = `<b>Arrows / WASD</b> walk · find the <b>✦</b> sparkles · ${found.size}/13 lines found`;
+}
+
+/* =========================================================
+   DRAW
+   ========================================================= */
+function draw(){
+  ctx.drawImage(bg,0,0);
+  // water ripples
+  for(let ty=11;ty<ROWS;ty++) for(let tx=0;tx<COLS;tx++){
+    const x0=tx*16, y0=ty*16;
+    const wx=(hh(tx,ty,1)%16 + Math.floor(t*5))%13, wy=4+hh(tx,ty,2)%8;
+    R(ctx,x0+wx,y0+wy,3,1,'#6a9cc4');
+    const wx2=(hh(tx,ty,3)%16 + Math.floor(t*3))%13;
+    R(ctx,x0+wx2,y0+(wy+6)%14+1,2,1,'#5487b0');
+  }
+  // fire
+  const fx=12*16, fy=5*16+9, fl=Math.sin(t*13)+Math.sin(t*7.3);
+  R(ctx,fx+1,fy+9,5,4,'#c2461f');
+  R(ctx,fx+1,fy+11-Math.round(2+fl),4,Math.round(4+fl),'#e2672c');
+  R(ctx,fx+2,fy+11-Math.round(1+fl*0.6),2,Math.round(2+fl*0.6),'#f6c34a');
+  R(ctx,fx+1,fy+13,5,1,'#5a3a22');
+  // props
+  for(const o of OBJS) if(o.draw && present(o)) PROPS[o.draw](ctx,o.x*16,o.y*16,o);
+  // sparkles on unvisited things
+  for(const o of OBJS){
+    if(o.kind==='decor' || o.visited || !present(o)) continue;
+    const sx=o.x*16+8, sy=o.y*16+3+Math.round(Math.sin(t*4+o.x)*1.5);
+    const tw = (Math.sin(t*6+o.y)+1)/2;
+    R(ctx,sx-1,sy-3,2,6,o.kind==='house'?'#ffe27a':'#bfe3ff');
+    R(ctx,sx-3,sy-1,6,2,o.kind==='house'?'#ffe27a':'#bfe3ff');
+    if(tw>0.5) R(ctx,sx-1,sy-1,2,2,'#ffffff');
+  }
+  // focus brackets
+  if(nearest && state==='play'){
+    const x=nearest.x*16, y=nearest.y*16, c='#fff8dc';
+    R(ctx,x,y,4,1,c); R(ctx,x,y,1,4,c); R(ctx,x+12,y,4,1,c); R(ctx,x+15,y,1,4,c);
+    R(ctx,x,y+15,4,1,c); R(ctx,x,y+12,1,4,c); R(ctx,x+12,y+15,4,1,c); R(ctx,x+15,y+12,1,4,c);
+  }
+  // player
+  const frames = SPR[player.dir];
+  let f = 0;
+  if(player.moving){
+    const step = Math.floor(player.anim/0.14);
+    f = frames.length===3 ? [1,0,2,0][step%4] : step%2;
+  }
+  const px=Math.round(player.x), py=Math.round(player.y);
+  R(ctx,px+4,py+15,8,1,'rgba(0,0,0,.25)');
+  ctx.drawImage(frames[f],px,py);
+}
+
+/* =========================================================
+   POPUPS
+   ========================================================= */
+function rowHtml(name,q,note,sum){
+  return `<tr class="${sum?'sum':''}"><td>${name}<span class="life">${life(q)}</span>${note?`<span class="note">“${note}”</span>`:''}</td><td class="price">${fmt(q)}</td></tr>`;
+}
+function openObj(o){
+  popObj = o; state='popup'; keys.clear(); updateHint();
+  let h = `<div class="kicker">${o.kind==='house' ? 'House ledger · '+o.lines.length+(o.lines.length>1?' lines':' line') : 'Other accounts'}</div><h2>${o.title}</h2>`;
+  if(o.lines){
+    h += '<table class="rows">' + o.lines.map(id => rowHtml(LINES[id].name, LINES[id].q, LINES[id].note)).join('') + '</table>';
+  }
+  if(o.rows){
+    h += '<table class="rows">' + o.rows.map(r => rowHtml(r.name, r.q, null, r.sum)).join('') + '</table>';
+  }
+  if(o.quote) h += `<blockquote>“${o.quote}”<cite>— Thoreau, <i>Walden</i>, “${o.src}”</cite></blockquote>`;
+  if(o.ctx) h += `<p class="ctx">${o.ctx}</p>`;
+
+  if(o.choices && o.choice === undefined){
+    h += '<div class="btns">' + o.choices.map((c,i)=>`<button class="btn ${i?'alt':''}" data-choice="${i}">${c.label}</button>`).join('') + '</div>';
+  } else {
+    if(o.choices) h += `<div class="result">${o.choices[o.choice].result}</div>`;
+    const label = o.visited ? 'Close' : (o.kind==='house' ? 'Write it in the ledger' : 'Note it down');
+    h += `<div class="btns"><button class="btn" data-act="ok">${label} <span class="k">Space</span></button></div>`;
+  }
+  $('#popCard').innerHTML = h;
+  $('#pop').classList.add('show');
+}
+function primary(){
+  const b = $('#popCard').querySelector('button');
+  if(b) b.click();
+}
+$('#popCard').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const o = popObj;
+  if(b.dataset.choice !== undefined){
+    o.choice = +b.dataset.choice;
+    otherFound.set(o.id, {name:o.title, val:o.choices[o.choice].other});
+    o.visited = true;
+    renderLedger();
+    openObj(o);                 // re-render showing the result
+    return;
+  }
+  if(b.dataset.act === 'ok'){
+    if(!o.visited){
+      o.visited = true;
+      if(o.lines){ o.lines.forEach(id => found.add(id)); freshLine = o.lines[o.lines.length-1]; }
+      if(o.other) otherFound.set(o.id, {name:o.other.name, val:o.other.q!==undefined ? fmt(o.other.q) : o.other.val});
+      renderLedger();
+    }
+    closePop();
+  }
+});
+function closePop(){
+  $('#pop').classList.remove('show');
+  const o = popObj; popObj = null;
+  if(o && o.id==='mat' && o.choice===0) o.gone = true;   // declined: the lady takes it away
+  state='play'; nearest=null; updateHint();
+  if(found.size===13 && !endShown){ endShown = true; setTimeout(openEnd, 350); }
+}
+
+/* ending */
+function openEnd(){ state='end'; keys.clear(); updateHint(); calc(); $('#end').classList.add('show'); }
+function closeEnd(){ $('#end').classList.remove('show'); state='play'; updateHint(); }
+function calc(){
+  const item = $('#yItem').value.trim() || 'it';
+  const price = parseFloat($('#yPrice').value), wage = parseFloat($('#yWage').value);
+  if(!(price>0) || !(wage>0)){ $('#yOut').textContent = 'Enter a price and an hourly wage.'; return; }
+  const hours = price/wage, days = hours/8;
+  $('#yOut').innerHTML = `<b>${esc(item)}</b> costs <b>${r1(hours)} hours</b> of your working life, about <b>${r1(days)} eight-hour days</b>.<br>Thoreau’s whole house cost him about <b>28 days</b>.`;
+}
+['#yItem','#yPrice','#yWage'].forEach(s => $(s).addEventListener('input', calc));
+$('#keepWalking').onclick = closeEnd;
+$('#restart').onclick = () => { $('#end').classList.remove('show'); reset(); state='play'; updateHint(); };
+$('#closeBooks').onclick = () => { if(state==='play') openEnd(); };
+
+/* =========================================================
+   INPUT
+   ========================================================= */
+function start(){ $('#intro').classList.remove('show'); state='play'; updateHint(); }
+$('#startBtn').onclick = start;
+
+addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  if(tag==='INPUT' || tag==='TEXTAREA') return;
+  const k = e.key.toLowerCase();
+  if(state==='intro'){ if(k==='enter'||k===' '){ e.preventDefault(); start(); } return; }
+  if(state==='popup'){
+    if(k==='escape'){ e.preventDefault(); if(!(popObj.choices && popObj.choice===undefined)) closePop(); else { $('#pop').classList.remove('show'); popObj=null; state='play'; updateHint(); } }
+    else if((k==='enter'||k===' ') && tag!=='BUTTON'){ e.preventDefault(); if(!e.repeat) primary(); }
+    return;
+  }
+  if(state==='end'){ if(k==='escape') closeEnd(); return; }
+  if(DIRS[k]){ e.preventDefault(); keys.add(DIRS[k]); return; }
+  if((k===' '||k==='e'||k==='enter') && !e.repeat){ e.preventDefault(); if(nearest) openObj(nearest); }
+});
+addEventListener('keyup', e => { const d=DIRS[e.key.toLowerCase()]; if(d) keys.delete(d); });
+addEventListener('blur', () => keys.clear());
+
+/* touch controls */
+if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+document.querySelectorAll('.dpad button').forEach(b => {
+  const d=b.dataset.d;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); keys.add(d); b.setPointerCapture(e.pointerId); });
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev => b.addEventListener(ev, () => keys.delete(d)));
+});
+$('#lookBtn').addEventListener('click', () => { if(state==='play' && nearest) openObj(nearest); });
+
+/* =========================================================
+   GO
+   ========================================================= */
+reset();
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now; t += dt;
+  if(state==='play') update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
